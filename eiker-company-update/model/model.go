@@ -1,6 +1,18 @@
 package model
 
-import "time"
+import (
+	"errors"
+	"fmt"
+	"time"
+)
+
+var (
+	ErrTaskNotFound     = errors.New("task not found")
+	ErrInvalidSource    = errors.New("invalid task source")
+	ErrInvalidOperator  = errors.New("operator is required")
+	ErrEmptyData        = errors.New("no data provided for task")
+	ErrInvalidCompanies = errors.New("companies array contains invalid entries")
+)
 
 type TaskSource string
 
@@ -67,4 +79,52 @@ type QueryTaskResponse struct {
 type VerifyResult struct {
 	Pass    bool   `json:"pass"`
 	Message string `json:"message"`
+}
+
+func (s TaskSource) IsValid() bool {
+	switch s {
+	case TaskSourceBatch, TaskSourceUser, TaskSourceBiz, TaskSourceCompany:
+		return true
+	default:
+		return false
+	}
+}
+
+func (r *CreateTaskRequest) Validate() error {
+	if !r.Source.IsValid() {
+		return fmt.Errorf("%w: %s", ErrInvalidSource, r.Source)
+	}
+	if r.Operator == "" {
+		return ErrInvalidOperator
+	}
+
+	hasData := false
+	switch r.Source {
+	case TaskSourceBatch, TaskSourceCompany:
+		if r.FileData != "" || len(r.Companies) > 0 {
+			hasData = true
+		}
+	case TaskSourceUser:
+		if r.ImageData != "" {
+			hasData = true
+		}
+	case TaskSourceBiz:
+		if len(r.Companies) > 0 {
+			hasData = true
+		}
+	}
+
+	if !hasData {
+		return fmt.Errorf("%w for source %s", ErrEmptyData, r.Source)
+	}
+
+	if len(r.Companies) > 0 {
+		for i, c := range r.Companies {
+			if c.Name == "" || c.CreditCode == "" || c.LegalRep == "" {
+				return fmt.Errorf("%w at index %d", ErrInvalidCompanies, i)
+			}
+		}
+	}
+
+	return nil
 }

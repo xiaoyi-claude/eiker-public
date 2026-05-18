@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 
+	dapr "github.com/dapr/go-sdk/client"
 	daprd "github.com/dapr/go-sdk/service/grpc"
 	"github.com/xiaoyi-claude/eiker-company-update/handler"
 )
@@ -14,12 +15,21 @@ func main() {
 		port = "50010"
 	}
 
+	daprClient, err := dapr.NewClient()
+	if err != nil {
+		log.Printf("warning: failed to create Dapr client, persistence will be disabled: %v", err)
+		daprClient = nil
+	}
+	if daprClient != nil {
+		defer daprClient.Close()
+	}
+
 	s, err := daprd.NewService(":" + port)
 	if err != nil {
 		log.Fatalf("failed to create Dapr gRPC service on port %s: %v", port, err)
 	}
 
-	h := handler.New()
+	h := handler.New(daprClient)
 
 	if err := s.AddServiceInvocationHandler("create-task", h.CreateTask); err != nil {
 		log.Fatalf("failed to register create-task handler: %v", err)
