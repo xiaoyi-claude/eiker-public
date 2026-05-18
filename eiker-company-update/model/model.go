@@ -6,12 +6,19 @@ import (
 	"time"
 )
 
+const (
+	MaxFileDataSize  = 50 * 1024 * 1024
+	MaxImageDataSize = 10 * 1024 * 1024
+)
+
 var (
 	ErrTaskNotFound     = errors.New("task not found")
 	ErrInvalidSource    = errors.New("invalid task source")
 	ErrInvalidOperator  = errors.New("operator is required")
 	ErrEmptyData        = errors.New("no data provided for task")
 	ErrInvalidCompanies = errors.New("companies array contains invalid entries")
+	ErrFileTooLarge     = errors.New("file data exceeds size limit")
+	ErrImageTooLarge    = errors.New("image data exceeds size limit")
 )
 
 type TaskSource string
@@ -116,6 +123,13 @@ func (r *CreateTaskRequest) Validate() error {
 
 	if !hasData {
 		return fmt.Errorf("%w for source %s", ErrEmptyData, r.Source)
+	}
+
+	if r.FileData != "" && len(r.FileData) > MaxFileDataSize {
+		return fmt.Errorf("%w: %d bytes (max %d)", ErrFileTooLarge, len(r.FileData), MaxFileDataSize)
+	}
+	if r.ImageData != "" && len(r.ImageData) > MaxImageDataSize {
+		return fmt.Errorf("%w: %d bytes (max %d)", ErrImageTooLarge, len(r.ImageData), MaxImageDataSize)
 	}
 
 	if len(r.Companies) > 0 {
